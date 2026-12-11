@@ -1,0 +1,74 @@
+[
+  {
+    "id": "brri-blb-01",
+    "source": "BRRI Rice Doctor & DAE Plant Protection Manual",
+    "topic": "ধানের পাতা পোড়া (Bacterial Leaf Blight - BLB)",
+    "crops": ["ধান", "বোরো", "আমন", "rice", "boro", "aman"],
+    "keywords": ["হলুদ", "পাতা পোড়া", "আগা শুকিয়ে", "ব্যাকটেরিয়াল", "blb", "leaf blight", "yellow", "bacterial"],
+    "content_bn": "ধানের পাতা হলুদ হয়ে আগা থেকে নিচের দিকে শুকিয়ে গেলে এটি ব্যাকটেরিয়াল লিফ ব্লাইট (BLB) হতে পারে। প্রাথমিকভাবে জমির পানি ৭ দিনের জন্য শুকিয়ে দিন এবং ইউরিয়া সার সাময়িক বন্ধ রেখে বিঘাপ্রতি ৫ কেজি পটাশ (MoP) সার উপরিপ্রয়োগ করুন। ঝড়বৃষ্টির পর কপার অক্সিক্লোরাইড বা কপার হাইড্রক্সাইড অনুমোদিত মাত্রায় ব্যবহার করা যায়।",
+    "content_en": "Bacterial Leaf Blight (BLB) causes yellowing and drying from leaf tips. Drain standing water for 7 days, pause Urea top-dressing, and apply 5 kg MoP per bigha."
+  },
+  {
+    "id": "brri-brown-spot-02",
+    "source": "BRRI Rice Knowledge Bank",
+    "topic": "ধানের বাদামি দাগ রোগ (Brown Spot)",
+    "crops": ["ধান", "বোরো", "আমন", "আউশ", "rice"],
+    "keywords": ["বাদামি দাগ", "দাগ", "তিল", "brown spot", "পটাশ ঘাটতি", "ছত্রাক"],
+    "content_bn": "ধানের পাতায় ডিম্বাকৃতি বাদামি দাগ দেখা দিলে জমিতে পটাশ ও জৈব সারের ঘাটতি থাকতে পারে। আক্রান্ত পাতা অপসারণ করুন, জমির আইল পরিষ্কার রাখুন এবং বিকেলে ম্যানকোজেব বা প্রোপিকোনাজল (২ গ্রাম/লিটার বা ১ মি.লি./লিটার পানিতে) স্প্রে করুন।",
+    "content_en": "Brown Spot in paddy indicates fungal infection often linked to low soil fertility/potassium. Keep bunds clean, apply balanced potash, and spray Mancozeb or Propiconazole in the afternoon."
+  },
+  {
+    "id": "brri-blast-03",
+    "source": "BRRI Blast Management Guideline",
+    "topic": "ধানের ব্লাস্ট রোগ (Rice Blast)",
+    "crops": ["ধান", "বোরো", "আমন", "rice"],
+    "keywords": ["ব্লাস্ট", "blast", "গিট পচা", "শিষ সাদা", "চোখের মতো দাগ", "কুয়াশা", "শিশির"],
+    "content_bn": "পাতায় চোখের মতো ধূসর-সাদা দাগ বা শিষের গোড়া পচে সাদা হয়ে গেলে এটি ব্লাস্ট রোগ। ইউরিয়া সার কম দিন, জমিতে পর্যাপ্ত পানি ধরে রাখুন এবং ট্রাইসাইক্লাজল বা অ্যাজোক্সিস্ট্রবিন+ডাইফেনোকোনাজল গ্রুপের ছত্রাকনাশক বিকেলে স্প্রে করুন।",
+    "content_en": "Rice Blast shows eye-shaped lesions or neck rot. Maintain standing water, avoid excess Urea, and apply Tricyclazole-based fungicide."
+  },
+  {
+    "id": "barc-fertilizer-04",
+    "source": "BARC Fertilizer Recommendation Guide (AEZ Standard)",
+    "topic": "বোরো ধানে সুষম সার ও কিস্তি ব্যবস্থাপনা",
+    "crops": ["ধান", "বোরো", "rice", "boro"],
+    "keywords": ["সার", "ইউরিয়া", "টিএসপি", "পটাশ", "জিপসাম", "দস্তা", "জিংক", "fertilizer", "urea", "tsp", "mop", "মাটি", "দোআঁশ", "এঁটেল", "বেলে"],
+    "content_bn": "BARC নির্দেশিকা অনুযায়ী দোআঁশ মাটিতে বিঘাপ্রতি (৩৩ শতাংশ) বোরো ধানে ইউরিয়া ৩৬ কেজি (৩ কিস্তিতে ১৫, ৩০ ও ৪৫ দিনে), টিএসপি ১৪ কেজি, এমওপি ১৮ কেজি (২ কিস্তিতে), জিপসাম ১২ কেজি এবং দস্তা ১.৫ কেজি প্রয়োগ করতে হয়। বেলে দোআঁশ মাটিতে সার চুইয়ে যাওয়ার ঝুঁকি থাকায় ইউরিয়া ও পটাশ ১০–১৫% বাড়িয়ে কিস্তিতে প্রয়োগ করুন।",
+    "content_en": "BARC standard for Boro rice in loam soil per bigha: Urea 36 kg in 3 splits, TSP 14 kg, MoP 18 kg in 2 splits, Gypsum 12 kg, Zinc 1.5 kg. Increase N and K by 10-15% in sandy loam."
+  },
+  {
+    "id": "bari-late-blight-05",
+    "source": "BARI Vegetable & Tuber Disease Manual",
+    "topic": "আলু ও টমেটোর নাবি ধ্বসা রোগ (Late Blight)",
+    "crops": ["আলু", "টমেটো", "potato", "tomato", "সবজি"],
+    "keywords": ["নাবি ধ্বসা", "ধ্বসা", "late blight", "পাতা পচা", "কালো দাগ", "টমেটো", "আলু", "কুয়াশা", "শীত"],
+    "content_bn": "শীতকালে কুয়াশা ও উচ্চ আর্দ্রতায় আলু ও টমেটোর পাতায় পানি ভেজা কালচে দাগ দ্রুত ছড়িয়ে পড়লে তা নাবি ধ্বসা রোগ। আক্রান্ত নিচের পাতা ছাঁটাই করুন, সেচ কমান এবং মেটালাক্সিল + ম্যানকোজেব (২ গ্রাম/লিটার পানিতে) ৭ দিন পরপর স্প্রে করুন।",
+    "content_en": "Late Blight in tomato and potato spreads rapidly in foggy humid weather. Prune lower infected leaves, reduce irrigation, and spray Metalaxyl + Mancozeb (2 g/L) at 7-day intervals."
+  },
+  {
+    "id": "dae-spray-weather-06",
+    "source": "DAE Weather-Smart Crop Protection Advisory",
+    "topic": "বৃষ্টি ও বাতাসে বালাইনাশক স্প্রে ও সেচ নিয়ম",
+    "crops": ["সকল ফসল", "ধান", "সবজি", "rice", "crop"],
+    "keywords": ["বৃষ্টি", "বাতাস", "স্প্রে", "কীটনাশক", "সেচ", "আবহাওয়া", "rain", "spray", "irrigation", "weather", "awd"],
+    "content_bn": "আগামী ৬–২৪ ঘণ্টার মধ্যে বৃষ্টির সম্ভাবনা ৫৫%-এর বেশি থাকলে অথবা বাতাস ঘণ্টায় ১৬ কি.মি.-এর বেশি হলে কীটনাশক ও ছত্রাকনাশক স্প্রে বন্ধ রাখুন। বোরো ধানে সেচ সাশ্রয়ের জন্য AWD (পর্যায়ক্রমে ভিজানো ও শুকানো) পদ্ধতি অনুসরণ করলে ২০–২৫% পানি সাশ্রয় হয়।",
+    "content_en": "Avoid spraying pesticides when rain probability >=55% or wind >=16 km/h. Use AWD irrigation in Boro rice to save 20-25% water."
+  },
+  {
+    "id": "brri-stem-borer-07",
+    "source": "DAE Integrated Pest Management (IPM) Guide",
+    "topic": "মাজরা পোকা ও পাতা মোড়ানো পোকা দমন (IPM)",
+    "crops": ["ধান", "rice", "বোরো", "আমন"],
+    "keywords": ["পোকা", "মাজরা", "মরা ডিগ", "সাদা শিষ", "stem borer", "pest", "পার্চিং", "ফেরোমন", "ফাঁদ"],
+    "content_bn": "ধানের মরা ডিগ বা সাদা শিষ দেখা দিলে বিঘাপ্রতি ৩–৪টি ডাল পুঁতে পাখি বসার (পার্চিং) ব্যবস্থা ও সেক্স ফেরোমন ফাঁদ স্থাপন করুন। আক্রমণ অর্থনৈতিক ক্ষতির সীমা (৫% মরা ডিগ) অতিক্রম করলে অনুমোদিত দানাদার বালাইনাশক যেমন কারটাপ বা ক্লোরানট্রানিলিপ্রোল প্রয়োগ করুন।",
+    "content_en": "For rice stem borer, install bird perches and pheromone traps first. Apply recommended Cartap or Chlorantraniliprole only if deadheart exceeds 5% ETL."
+  },
+  {
+    "id": "bari-mustard-soil-08",
+    "source": "BARI & BARC Rabi Crop Cultivation Guide",
+    "topic": "সরিষা ও রবি ফসলের লাভজনক চাষ ও মাটির স্বাস্থ্য",
+    "crops": ["সরিষা", "গম", "ভুট্টা", "mustard", "wheat", "maize"],
+    "keywords": ["সরিষা", "রবি", "সালফার", "বোরন", "তেল", "লাভ", "মৌসুম", "mustard", "rabi", "জৈব"],
+    "content_bn": "BARI সরিষা-১৪ স্বল্পমেয়াদী (৭৫–৮০ দিন) জাত হওয়ায় বোরো ও আমন ধানের মাঝে সহজেই চাষ করা যায়। সরিষার দানা ও তেল বাড়াতে জমি তৈরির সময় বিঘাপ্রতি ১৮ কেজি জিপসাম ও ১ কেজি বোরন সার প্রয়োগ অত্যন্ত কার্যকর।",
+    "content_en": "BARI Sarisha-14 matures in 75-80 days between Aman and Boro rice. Apply 18 kg Gypsum and 1 kg Boron per bigha at land preparation for higher oil yield."
+  }
+]
