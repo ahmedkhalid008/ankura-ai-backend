@@ -90,7 +90,6 @@ def retrieve_top_chunks(
         )
 
     scored.sort(key=lambda c: c.score, reverse=True)
-    # Ensure at least top_k chunks are returned even if scores are modest
     top = [c for c in scored if c.score > 0][:top_k]
     if not top:
         top = scored[:top_k]
@@ -109,80 +108,41 @@ async def _synthesize_with_gemini(
         f"- [{c.source}] {c.topic}: {c.content_bn}" for c in chunks
     )
     prompt = (
-        "তুমি ANKURA AI-এর বাংলা কৃষি পরামর্শদাতা। নিচের প্রদত্ত BARC/BRRI/DAE তথ্যভাণ্ডারের উপর ভিত্তি করে "
-        "কৃষকের প্রশ্নের সংক্ষিপ্ত, বাস্তবসম্মত ও স্পষ্ট বাংলা উত্তর দাও। তথ্যভাণ্ডারের বাইরে অনুমাননির্ভর রাসায়নিক মাত্রা লিখবে না "
-        "এবং উত্তরের শেষে প্রাসঙ্গিক সূত্র উল্লেখ করবে।\n\n"
-        f"কৃষকের তথ্য: জেলা/অঞ্চল: {district}, মাটির ধরন: {soil_type}, জমির পরিমাণ: {land_size}\n"
-        f"প্রশ্ন: {question}\n\n"
-        f"তথ্যভাণ্ডার:\n{context_block}"
+        "তুমি ANKURA AI-এর অভিজ্ঞ বাংলাদেশি কৃষি পরামর্শদাতা। নিচের BARC/BRRI/DAE রেফারেন্স তথ্য "
+        "এবং বাংলাদেশের প্রমিত কৃষি জ্ঞান ব্যবহার করে কৃষকের সুনির্দিষ্ট প্রশ্নের সরাসরি, বাস্তবসম্মত ও "
+        "সহজ বাংলায় উত্তর দাও। প্রতিটি প্রশ্নের জন্য আলাদা ও প্রাসঙ্গিক পরামর্শ দাও—একই সাধারণ উত্তর "
+        "পুনরাবৃত্তি করবে না। বালাইনাশক ব্যবহারের ক্ষেত্রে স্থানীয় উপ-সহকারী কৃষি কর্মকর্তার (SAAO) পরামর্শ "
+        "নেওয়ার কথা সংক্ষেপে উল্লেখ করো।\n\n"
+        f"কৃষকের প্রোফাইল: জেলা={district}, মাটির ধরন={soil_type}, জমির পরিমাণ={land_size}\n"
+        f"কৃষকের প্রশ্ন: {question}\n\n"
+        f"BARC/BRRI/DAE রেফারেন্স তথ্য:\n{context_block}"
     )
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 500},
+        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 1200},
     }
-    try:
-        async with httpx.AsyncClient(timeout=12.0) as client:
-            resp = await client.post(url, json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-        text = (
-            data.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-            .strip()
-        )
-        return text or None
-    except Exception as exc:
-        logger.warning("Gemini RAG synthesis failed, falling back to deterministic RAG: %s", exc)
-        return None
-
-
-async def _synthesize_with_groq(
-    api_key: str,
-    question: str,
-    district: str,
-    soil_type: str,
-    land_size: str,
-    chunks: list[RetrievedChunk],
-) -> Optional[str]:
-    context_block = "\n".join(
-        f"- [{c.source}] {c.topic}: {c.content_bn}" for c in chunks
-    )
-    user_msg = (
-        f"কৃষকের তথ্য: জেলা={district}, মাটি={soil_type}, জমি={land_size}\n"
-        f"প্রশ্ন: {question}\n\nতথ্যভাণ্ডার:\n{context_block}"
-    )
-    payload = {
-        "model": "llama-3.3-70b-versatile",
-        "temperature": 0.2,
-        "max_tokens": 500,
-        "messages": [
-            {
-                "role": "system",
-                "content": (
-                    "তুমি ANKURA AI-এর বাংলা কৃষি সহকারী। কেবল প্রদত্ত BARC/BRRI/DAE তথ্যভাণ্ডার অনুসরণ করে "
-                    "স্পষ্ট ও সহানুভূতিশীল বাংলায় পরামর্শ দাও এবং সূত্র উল্লেখ করো।"
-                ),
-            },
-            {"role": "user", "content": user_msg},
-        ],
-    }
-    try:
-        async with httpx.AsyncClient(timeout=12.0) as client:
-            resp = await client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}"},
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        text = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-        return text or None
-    except Exception as exc:
-        logger.warning("Groq RAG synthesis failed, falling back to deterministic RAG: %s", exc)
-        return None
+    models_to_try = ("gemini-flash-latest", "gemini-2.5-flash")
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        for model in models_to_try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            try:
+                resp = await client.post(url, json=payload)
+                if resp.status_code != 200:
+                    print(f"[GEMINI ERROR] model={model} status={resp.status_code} body={resp.text[:300]}", flush=True)
+                    continue
+                data = resp.json()
+                parts = (
+                    data.get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [])
+                )
+                text = "".join(p.get("text", "") for p in parts if "text" in p).strip()
+                if text:
+                    print(f"[GEMINI OK] model={model} chars={len(text)}", flush=True)
+                    return text
+            except Exception as exc:
+                print(f"[GEMINI EXCEPTION] model={model} err={exc}", flush=True)
+    return None
 
 
 async def answer_agri_question(
@@ -202,7 +162,8 @@ async def answer_agri_question(
     sources = list(dict.fromkeys(c.source for c in chunks))
 
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not gemini_key:
+        print("[GEMINI WARN] GEMINI_API_KEY is empty in environment!", flush=True)
 
     if gemini_key:
         synthesized = await _synthesize_with_gemini(
@@ -216,25 +177,17 @@ async def answer_agri_question(
                 retrieved_chunks=chunks,
             )
 
-    if groq_key:
-        synthesized = await _synthesize_with_groq(
-            groq_key, question, district, soil_type, land_size, chunks
-        )
-        if synthesized:
-            return RagAnswerResult(
-                answer_bn=synthesized,
-                mode="Groq LLM + BARC/DAE RAG",
-                sources=sources,
-                retrieved_chunks=chunks,
-            )
-
     primary = chunks[0]
-    secondary_note = f" এছাড়া {chunks[1].topic}: {chunks[1].content_bn}" if len(chunks) > 1 and chunks[1].score >= 2.0 else ""
+    secondary_note = (
+        f" এছাড়া {chunks[1].topic}: {chunks[1].content_bn}"
+        if len(chunks) > 1 and chunks[1].score >= 2.0
+        else ""
+    )
     soil_tip = ""
     if "বেলে" in soil_type or "sandy" in soil_type.lower():
-        soil_tip = " আপনার বেলে দোআঁশ মাটিতে সার ও পানি দ্রুত চুইয়ে যায় বলে কিস্তিতে সার ও নিয়মিত হালকা সেচ দিন।"
+        soil_tip = " আপনার বেলে দোআঁশ মাটিতে সার ও পানি দ্রুত চুইয়ে যায় বলে কিস্তিতে সার ও নিয়মিত হালকা সেচ দিন।"
     elif "এঁটেল" in soil_type or "clay" in soil_type.lower():
-        soil_tip = " আপনার এঁটেল মাটিতে পানি জমে থাকার ঝুঁকি থাকায় অতিরিক্ত পানি নিষ্কাশনের নালা পরিষ্কার রাখুন।"
+        soil_tip = " আপনার এঁটেল মাটিতে পানি জমে থাকার ঝুঁকি থাকায় অতিরিক্ত পানি নিষ্কাশনের নালা পরিষ্কার রাখুন।"
 
     answer_bn = (
         f"আপনার {district} অঞ্চলের {soil_type} ও {land_size} জমির প্রেক্ষিতে ({primary.topic}): "
