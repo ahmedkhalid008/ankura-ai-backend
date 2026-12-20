@@ -1,7 +1,8 @@
-"""Hyperlocal real-time weather router using Open-Meteo API for Bangladeshi AEZ districts."""
+"""Hyperlocal real-time weather router with Open-Meteo primary, wttr.in fallback, and TTL cache."""
 
 from datetime import datetime, timezone
 import logging
+import time
 from typing import NamedTuple
 
 from fastapi import APIRouter, HTTPException, Query
@@ -14,6 +15,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["Weather"])
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+WTTR_URL_TEMPLATE = "https://wttr.in/{lat},{lon}?format=j1"
+
+CACHE_TTL_SECONDS = 15 * 60  # 15 minutes
+OPEN_METEO_TIMEOUT_SECONDS = 8.0
+WTTR_TIMEOUT_SECONDS = 5.0
+
+# Lightweight in-memory TTL cache keyed by canonical district name:
+# {district: (monotonic_expires_at, WeatherResponse)}
+_WEATHER_CACHE: dict[str, tuple[float, WeatherResponse]] = {}
 
 
 class DistrictMeta(NamedTuple):
@@ -145,16 +155,41 @@ def _build_bangla_advisory(
     return spraying_safe, spraying_advice, irrigation_advice, unified_alert
 
 
-@router.get("/weather", response_model=WeatherResponse)
-async def get_weather(
-    district: str = Query(
-        default="গাজীপুর (AEZ-28)",
-        description="Bangladeshi district with AEZ tag, e.g. 'গাজীপুর (AEZ-28)'",
-    )
-) -> WeatherResponse:
-    """Fetch hyperlocal real-time weather from Open-Meteo with Bangla agri-advisory."""
-    meta = _resolve_district(district)
+def _get_cached_weather(district_key: str) -> WeatherResponse | None:
+    entry = _WEATHER_CACHE.get(district_key)
+    if entry is None:
+        return None
+    expires_at, cached = entry
+    if time.monotonic() >= expires_at:
+        _WEATHER_CACHE.pop(district_key, None)
+        return None
+    return cached.model_copy(update={"source": f"cache ({cached.source})"})
 
+
+def _set_cached_weather(district_key: str, response: WeatherResponse) -> None:
+    _WEATHER_CACHE[district_key] = (time.monotonic() + CACHE_TTL_SECONDS, response)
+
+
+def _wwo_code_to_wmo(wwo_code: int) -> int:
+    """Map common WorldWeatherOnline (wttr.in) condition codes to WMO codes."""
+    if wwo_code in (200, 386, 389, 392, 395):
+        return 95
+    if wwo_code in (305, 308, 359):
+        return 65
+    if wwo_code in (293, 296, 299, 302, 353, 356):
+        return 61
+    if wwo_code in (176, 263, 266, 281, 284):
+        return 51
+    if wwo_code in (143, 248, 260):
+        return 45
+    if wwo_code == 113:
+        return 0
+    if wwo_code in (116, 119, 122):
+        return 2
+    return 2
+
+
+async def _fetch_open_meteo(meta: DistrictMeta) -> tuple[float, float, float, float, int, int]:
     params = {
         "latitude": meta.latitude,
         "longitude": meta.longitude,
@@ -164,6 +199,95 @@ async def get_weather(
         "timezone": "Asia/Dhaka",
     }
 
+    async with httpx.AsyncClient(timeout=OPEN_METEO_TIMEOUT_SECONDS) as client:
+        resp = await client.get(OPEN_METEO_URL, params=params)
+        resp.raise_for_status()
+        payload = resp.json()
+
+    current = payload.get("current")
+    if not isinstance(current, dict):
+        raise ValueError("Missing 'current' object in Open-Meteo response")
+
+    temp_c = float(current["temperature_2m"])
+    humidity = float(current["relative_humidity_2m"])
+    wind_kmh = float(current["wind_speed_10m"])
+    precip_mm = float(current.get("precipitation", 0.0))
+    weather_code = int(current.get("weather_code", 2))
+
+    rain_prob = 25
+    hourly = payload.get("hourly") or {}
+    probs = hourly.get("precipitation_probability") or []
+    if probs:
+        next_window = [int(p) for p in probs[:6] if p is not None]
+        if next_window:
+            rain_prob = max(next_window)
+
+    return temp_c, humidity, wind_kmh, precip_mm, rain_prob, weather_code
+
+
+async def _fetch_wttr(meta: DistrictMeta) -> tuple[float, float, float, float, int, int]:
+    url = WTTR_URL_TEMPLATE.format(lat=meta.latitude, lon=meta.longitude)
+
+    async with httpx.AsyncClient(timeout=WTTR_TIMEOUT_SECONDS, follow_redirects=True) as client:
+        resp = await client.get(url, headers={"Accept": "application/json"})
+        resp.raise_for_status()
+        payload = resp.json()
+
+    conditions = payload.get("current_condition")
+    if not conditions or not isinstance(conditions, list):
+        raise ValueError("Missing 'current_condition' list in wttr.in response")
+
+    current = conditions[0]
+    temp_c = float(current["temp_C"])
+    humidity = float(current["humidity"])
+    wind_kmh = float(current["windspeedKmph"])
+    precip_mm = float(current["precipMM"])
+
+    raw_code = current.get("weatherCode")
+    weather_code = _wwo_code_to_wmo(int(raw_code)) if raw_code is not None else 2
+
+    # Estimate upcoming rain probability from wttr.in hourly forecast when available
+    rain_prob: int | None = None
+    weather_days = payload.get("weather") or []
+    if weather_days and isinstance(weather_days[0], dict):
+        hourly = weather_days[0].get("hourly") or []
+        chances: list[int] = []
+        for entry in hourly[:4]:
+            raw_chance = entry.get("chanceofrain")
+            if raw_chance is not None:
+                try:
+                    chances.append(int(raw_chance))
+                except (TypeError, ValueError):
+                    pass
+        if chances:
+            rain_prob = max(chances)
+
+    if rain_prob is None:
+        if precip_mm >= 1.0:
+            rain_prob = 70
+        elif precip_mm > 0.0:
+            rain_prob = 35
+        else:
+            rain_prob = 15
+
+    return temp_c, humidity, wind_kmh, precip_mm, rain_prob, weather_code
+
+
+@router.get("/weather", response_model=WeatherResponse)
+async def get_weather(
+    district: str = Query(
+        default="গাজীপুর (AEZ-28)",
+        description="Bangladeshi district with AEZ tag, e.g. 'গাজীপুর (AEZ-28)'",
+    )
+) -> WeatherResponse:
+    """Fetch hyperlocal weather with 15-min TTL cache, Open-Meteo primary, and wttr.in fallback."""
+    meta = _resolve_district(district)
+
+    cached = _get_cached_weather(meta.canonical_name)
+    if cached is not None:
+        logger.info("Weather for %s served from %s", meta.canonical_name, cached.source)
+        return cached
+
     temp_c = 28.0
     humidity = 78.0
     wind_kmh = 10.5
@@ -171,34 +295,39 @@ async def get_weather(
     rain_prob = 25
     weather_code = 2
     is_live = False
-    source = "Open-Meteo Real-Time API"
+    source = "fallback"
 
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(OPEN_METEO_URL, params=params)
-            resp.raise_for_status()
-            payload = resp.json()
-
-        current = payload.get("current", {})
-        hourly = payload.get("hourly", {})
-        probs = hourly.get("precipitation_probability") or []
-
-        temp_c = float(current.get("temperature_2m", temp_c))
-        humidity = float(current.get("relative_humidity_2m", humidity))
-        wind_kmh = float(current.get("wind_speed_10m", wind_kmh))
-        precip_mm = float(current.get("precipitation", precip_mm))
-        weather_code = int(current.get("weather_code", weather_code))
-
-        # Use maximum rain probability over the next 6 hours if available
-        if probs:
-            next_window = [int(p) for p in probs[:6] if p is not None]
-            if next_window:
-                rain_prob = max(next_window)
-
+        temp_c, humidity, wind_kmh, precip_mm, rain_prob, weather_code = await _fetch_open_meteo(meta)
         is_live = True
+        source = "open-meteo"
+        logger.info("Weather for %s fetched from open-meteo", meta.canonical_name)
+    except httpx.HTTPStatusError as exc:
+        logger.warning(
+            "Open-Meteo returned HTTP %s for %s; falling back to wttr.in",
+            exc.response.status_code,
+            meta.canonical_name,
+        )
     except Exception as exc:
-        logger.warning("Open-Meteo request failed for %s: %s", meta.canonical_name, exc)
-        source = "Open-Meteo Fallback (Seasonal Baseline)"
+        logger.warning(
+            "Open-Meteo request failed for %s: %s; falling back to wttr.in",
+            meta.canonical_name,
+            exc,
+        )
+
+    if not is_live:
+        try:
+            temp_c, humidity, wind_kmh, precip_mm, rain_prob, weather_code = await _fetch_wttr(meta)
+            is_live = True
+            source = "wttr.in"
+            logger.info("Weather for %s fetched from wttr.in", meta.canonical_name)
+        except Exception as exc:
+            logger.warning(
+                "wttr.in fallback failed for %s: %s; using static seasonal baseline",
+                meta.canonical_name,
+                exc,
+            )
+            source = "fallback (seasonal baseline)"
 
     condition_bn = _wmo_code_to_bangla(weather_code, precip_mm, rain_prob)
     spraying_safe, spraying_advice, irrigation_advice, unified_alert = _build_bangla_advisory(
@@ -210,7 +339,7 @@ async def get_weather(
         precip_mm=precip_mm,
     )
 
-    return WeatherResponse(
+    response = WeatherResponse(
         district=meta.canonical_name,
         aez=meta.aez,
         latitude=meta.latitude,
@@ -229,3 +358,8 @@ async def get_weather(
         source=source,
         fetched_at=datetime.now(timezone.utc),
     )
+
+    if is_live:
+        _set_cached_weather(meta.canonical_name, response)
+
+    return response
